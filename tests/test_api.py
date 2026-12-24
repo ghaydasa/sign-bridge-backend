@@ -81,3 +81,17 @@ def test_progress_and_conversations(client):
 
 def test_emergency(client):
     assert len(client.get("/api/v1/emergency/phrases?language=IS").json()["data"]) == 4
+
+
+def test_web_app_is_served(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "Sign Bridge" in page.text
+
+
+def test_letter_reference_is_served(client):
+    assert client.get("/refs/A.png").status_code == 200
+
+
+def test_learn_images_are_served(client):
+    for name in ("chart", "arrows", "cover"):
+        assert client.get(f"/refs/{name}.jpg").status_code == 200
