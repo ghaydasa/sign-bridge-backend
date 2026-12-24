@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign Bridge</title>
+<style>
+:root{--cream:#FAF6EF;--lav:#B9A8D1;--blue:#AFC9DF;--butter:#F3DF9B;--coral:#E9A69A;--sage:#B8C8B0;--ink:#303039}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.55 "Trebuchet MS",Verdana,sans-serif}
+main,header,nav{max-width:760px;margin:auto;padding:0 20px}h1{font:600 2.4rem Georgia,serif;margin:28px 0 0}h2{font:600 1.5rem Georgia,serif}
+svg{width:100%;height:70px}svg path{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 3s ease forwards}
+.busy svg path{animation:draw 1.6s linear infinite}@keyframes draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){svg path{animation:none;stroke-dashoffset:0}}
+nav{display:flex;flex-wrap:wrap;gap:8px}button,select,input{font:inherit;color:var(--ink);border:1.5px solid var(--ink);border-radius:20px;padding:7px 16px;background:transparent;cursor:pointer}
+button[aria-pressed=true]{background:var(--lav)}button.primary{background:var(--butter)}input{cursor:text;flex:1;min-width:0}
+section img{width:100%;border-radius:14px}video{width:100%;border-radius:18px;background:var(--blue);transform:scaleX(-1);min-height:220px}
+ul{list-style:none;padding:0}li{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--blue)}
+.result{font:600 2rem Georgia,serif;background:var(--sage);padding:14px 20px;border-radius:18px}.note{background:var(--coral);padding:8px 14px;border-radius:12px;font-size:.9rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}section{display:none}section.on{display:block}
+</style>
+</head>
+<body>
+<header>
+<h1>Sign Bridge</h1>
+<svg viewBox="0 0 600 70" aria-hidden="true"><path pathLength="1" d="M5 50C60 50 80 10 120 35s10 35 40 20l12-40c4-10 14-8 12 2l-6 28 16-34c6-10 15-5 11 4l-13 33 20-25c8-8 14 0 8 7-20 25-20 45 15 40C300 62 290 15 350 18s50 45 100 35 70-35 145-20"/></svg>
+<div class="row"><label>Sign language
+<select id="lang"><option value="SSL">Saudi (SSL)</option><option value="ASL">American (ASL)</option><option value="IS">International Sign</option></select></label></div>
+</header>
+<nav id="tabs"></nav>
+<main>
+<p id="error" class="note" hidden role="alert"></p>
+<section id="Practice">
+<h2>Sign practice</h2>
+<p class="note">The Arabic letters come from the Arab Unified Sign Dictionary for the Deaf; Saudi usage may differ. Compares one still hand shape with a reference picture. It does not check movement or face. Use pictures from a trusted source for the selected language.</p>
+<div class="row" id="targets"></div>
+<div style="position:relative"><video id="pvideo" autoplay playsinline muted style="display:block;min-height:0"></video>
+<canvas id="overlay" style="position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)"></canvas></div>
+<div class="row"><button id="check" class="primary">Check my sign</button><button id="record">Record from camera</button></div>
+<div class="row"><label>Add reference pictures for this sign <input type="file" id="files" accept="image/*" multiple></label></div>
+<p class="result" id="verdict" aria-live="polite">Choose a sign</p>
+<p>After a wrong answer, dashed green lines show the target shape. Red fingers need to change.</p>
+</section>
+<section id="Learn">
+<h2>Learn the Arabic signs</h2>
+<p class="note">Source: Arab Sign Language Dictionary for the Deaf. Saudi usage may differ. Signs with movement or two hands are for learning only; the camera cannot check them.</p>
+<h3>Arabic finger alphabet and vowel marks</h3><img src="/refs/chart.jpg" alt="Chart of Arabic finger spelling signs" loading="lazy">
+<h3>Movement arrows and symbols</h3><img src="/refs/arrows.jpg" alt="Guide to movement arrows and symbols" loading="lazy">
+<h3>Source</h3><img src="/refs/cover.jpg" alt="Cover of the Arab Sign Language Dictionary for the Deaf, Tunis 2001" loading="lazy">
+</section>
+<section id="Camera">
+<h2>Gesture recognition (beta)</h2>
+<p class="note">Recognizes 7 basic hand gestures only. This is not sign language translation.</p>
+<video id="video" autoplay playsinline muted></video>
+<div class="row"><button id="start" class="primary">Start camera</button><button id="stop">Stop camera</button><button id="say">Speak result</button></div>
+<p class="result" id="gesture" aria-live="polite">Camera is off</p>
+</section>
+<section id="Translate">
+<h2>Sentence builder</h2>
+<p>Pick signs in order, then translate. These are typed choices, not camera input.</p>
+<div class="row" id="words"></div>
+<p id="picked"></p>
+<div class="row"><button id="go" class="primary">Translate</button><button id="clear">Clear</button></div>
+<p class="result" id="sentence" dir="auto" aria-live="polite">No translation yet</p>
+</section>
+<section id="Dictionary"><h2>Dictionary</h2><div class="row"><input id="q" placeholder="Search a sign, e.g. help" aria-label="Search signs"></div><ul id="signs"></ul></section>
+<section id="Lessons"><h2>Lessons</h2><ul id="lessons"></ul></section>
+<section id="Conversation"><h2>Conversation</h2><ul id="chat"></ul>
+<div class="row"><select id="who" aria-label="Who is speaking"><option value="signer">Signer</option><option value="speaker">Speaker</option></select><input id="msg" placeholder="Type a message" aria-label="Message"><button id="send" class="primary">Send</button></div></section>
+<section id="Emergency"><h2>Emergency phrases</h2><p class="note">Tap to play aloud. This does not contact emergency services.</p><ul id="phrases"></ul></section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id),lang=()=>$("lang").value;
+let user="guest";
+try{user=localStorage.uid||(localStorage.uid="u"+Math.random().toString(36).slice(2,12))}catch{}
+async function api(path,body){
+  $("error").hidden=true;document.body.classList.add("busy");
+  try{
+    const r=await fetch("/api/v1"+path,{method:body?"POST":"GET",headers:{"X-User-Id":user,...(body&&{"Content-Type":"application/json"})},body:body&&JSON.stringify(body)});
+    const j=await r.json();if(!j.success)throw Error(j.error.message);return j.data;
+  }catch(e){$("error").textContent="Request failed: "+e.message;$("error").hidden=false;throw e}
+  finally{document.body.classList.remove("busy")}
+}
+const say=(text,code)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=code;speechSynthesis.speak(u)};
+function item(list,text,label,action){
+  const li=document.createElement("li"),s=document.createElement("span");s.textContent=text;s.dir="auto";li.append(s);
+  if(label){const b=document.createElement("button");b.textContent=label;b.onclick=()=>action(b);li.append(b)}
+  $(list).append(li);
+}
+async function dictionary(){
+  const code=lang(),q=$("q").value,d=await api(`/dictionary?language=${code}&q=${encodeURIComponent(q)}`);
+  if(code!==lang()||q!==$("q").value)return;
+  $("signs").replaceChildren();
+  d.forEach(x=>item("signs",x.gloss+(x.is_demo?" (demo entry)":""),"Save",async b=>{await api("/progress",{kind:"favorite_sign",item_id:x.id});b.textContent="Saved"}));
+  if(!d.length)item("signs","No signs found. Try another word.");
+}
+async function lessons(){
+  const d=await api(`/lessons?language=${lang()}`),p=await api(`/progress?language=${lang()}`);
+  $("lessons").replaceChildren();
+  d.forEach(x=>{const done=p.completed_lessons.includes(x.id);item("lessons",`Lesson ${x.order}, ${x.level}${x.is_demo?" (demo)":""}`,done?"Completed":"Mark completed",async b=>{await api("/progress",{kind:"lesson_completed",item_id:x.id});b.textContent="Completed"})});
+}
+const EN=["I need help","Call an ambulance","I am deaf","I am in pain"];
+async function emergency(){
+  const d=await api(`/emergency/phrases?language=${lang()}`);$("phrases").replaceChildren();
+  d.forEach((x,i)=>item("phrases",EN[i]||x.text_ar,"Play",()=>say(EN[i]||x.text_ar,EN[i]?"en-US":"ar-SA")));
+}
+let chat=null;
+$("send").onclick=async()=>{
+  const text=$("msg").value.trim();if(!text)return;
+  chat??=(await api("/conversations",{language:lang()})).id;
+  const sender=$("who").value;await api(`/conversations/${chat}/messages`,{sender,text});
+  item("chat",(sender==="signer"?"Signer: ":"Speaker: ")+text);$("msg").value="";
+};
+let picked=[];
+const show=()=>{$("picked").textContent=picked.join(" , ");$("sentence").textContent="No translation yet"};
+["ME","YOU","NEED","WANT","HELP","DOCTOR","WATER","HOSPITAL","WHERE"].forEach(w=>{const b=document.createElement("button");b.textContent=w;b.onclick=()=>{picked.push(w);show()};$("words").append(b)});
+$("clear").onclick=()=>{picked=[];show()};
+$("go").onclick=async()=>{
+  if(!picked.length)return;
+  const d=await api("/translation",{language:lang(),tokens:picked.map((gloss,order)=>({gloss,order,confidence:1}))});
+  const EN_OUT={"أحتاج إلى مساعدة.":"I need help.","أحتاج إلى طبيب.":"I need a doctor.","أريد ماءً.":"I want water.","أين المستشفى؟":"Where is the hospital?"};
+  $("sentence").textContent=d.translation_ar?(EN_OUT[d.translation_ar]||picked.join(" ").toLowerCase()):"Could not translate these signs";
+};
+const tabs={Practice:targets,Learn:null,Camera:null,Translate:null,Dictionary:dictionary,Lessons:lessons,Conversation:null,Emergency:emergency};
+let current="Practice";
+function open(name){
+  current=name;
+  stop();
+  for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id===name);
+  for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.textContent===name);
+  tabs[name]?.();
+}
+for(const name in tabs){const b=document.createElement("button");b.textContent=name;b.onclick=()=>open(name);$("tabs").append(b)}
+$("lang").onchange=()=>{chat=null;$("chat").replaceChildren();picked=[];show();tabs[current]?.()};
+$("q").oninput=dictionary;
+
+// Practice: compare the hand shape with reference pictures or recordings.
+const SIGNS={SSL:["ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي","ة","لا","ال","Help","Doctor","Water"],ASL:[..."ABCDEFGHIKLMNOPQRSTUVWXY","Help","Doctor","Water"],IS:["Help","Doctor","Water"]};
+const FINGERS=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[0,13,17,18,19,20]];
+let target="ا",saved={},busy=false,audio,pstream,hand=null,guide=null;
+try{saved=JSON.parse(localStorage.handRefs||"{}")}catch{}
+const verdict=t=>$("verdict").textContent=t,key=w=>lang()+":"+w,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const store=()=>{try{localStorage.handRefs=JSON.stringify(saved)}catch{}};
+function beep(notes,type){
+  notes.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.18;
+    o.type=type;o.frequency.value=f;g.gain.value=.2;o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)});
+}
+// Landmarks relative to the wrist and scaled, so distance to the camera does not matter.
+function shape(p,k){
+  const q=p.map(a=>[a.x-p[0].x,(a.y-p[0].y)*k,(a.z-p[0].z)]),size=Math.hypot(q[9][0],q[9][1])||1;
+  return q.flat().map(n=>n/size);
+}
+const mirror=a=>a.map((n,i)=>i%3?n:-n);
+const distance=(a,b)=>Math.sqrt(a.reduce((t,n,i)=>t+(n-b[i])**2,0)/21);
+// Closest reference (either hand) for one frame.
+const closest=(f,refs)=>refs.flatMap(r=>[r,mirror(r)]).map(r=>({r,d:distance(f,r)})).sort((a,b)=>a.d-b.d)[0];
+function draw(){
+  const v=$("pvideo"),c=$("overlay"),w=c.width=v.videoWidth,h=c.height=v.videoHeight,x=c.getContext("2d");
+  if(!hand)return;
+  const k=h/w,mine=hand.map(a=>[a.x*w,a.y*h]),now=shape(hand,k);
+  let ref=null;
+  if(guide){
+    ref=closest(now,guide).r;
+    const size=Math.hypot(hand[9].x-hand[0].x,(hand[9].y-hand[0].y)*k)*w;
+    ref={points:mine.map((_,i)=>[mine[0][0]+ref[i*3]*size,mine[0][1]+ref[i*3+1]*size]),flat:ref};
+  }
+  const line=(pts,ids,color,dash)=>{x.beginPath();x.setLineDash(dash);x.strokeStyle=color;x.lineWidth=w/120;ids.forEach((i,n)=>n?x.lineTo(...pts[i]):x.moveTo(...pts[i]));x.stroke()};
+  for(const ids of FINGERS){
+    const wrong=ref&&ids.some(i=>Math.hypot(now[i*3]-ref.flat[i*3],now[i*3+1]-ref.flat[i*3+1])>.3);
+    line(mine,ids,wrong?"#D9372B":"#303039",[]);
+    if(ref)line(ref.points,ids,"#1E8A4C",[w/60,w/80]);
+  }
+}
+async function camera(){
+  if(pstream?.active)return;
+  const mine=run;verdict("Loading the camera...");
+  await loadModel();
+  const s=await navigator.mediaDevices.getUserMedia({video:true});
+  if(mine!==run){s.getTracks().forEach(t=>t.stop());throw Error("left")}
+  pstream=stream=s;$("pvideo").srcObject=s;await $("pvideo").play();
+  (function loop(){
+    const v=$("pvideo");
+    if(mine!==run){hand=guide=null;$("overlay").width=0;return}
+    if(v.readyState>=2){hand=model.recognizeForVideo(v,performance.now()).landmarks[0]||null;draw()}
+    requestAnimationFrame(loop);
+  })();
+}
+async function capture(){
+  const mine=run,found=[],v=$("pvideo");
+  for(const n of [3,2,1]){verdict(`Hold your sign... ${n}`);await wait(900);if(mine!==run)return null}
+  for(let i=0;i<15;i++){if(hand)found.push(shape(hand,v.videoHeight/v.videoWidth));await wait(80);if(mine!==run)return null}
+  return found;
+}
+// Built-in ASL letter pictures (cropped from the ASL Toolkit alphabet chart, asltoolkit.com).
+async function builtin(){
+  const code=lang();
+  // Arabic: finger alphabet from the Arab Unified Sign Dictionary for the Deaf, page 3.
+  const list=code==="ASL"?[..."ABCDEFGHIKLMNOPQRSTUVWXY"].map(c=>[c,c]):
+    SIGNS.SSL.filter(w=>!/^[A-Z]/.test(w)).map((c,i)=>[c,"ar"+String(i+1).padStart(2,"0")]);
+  const missing=list.filter(([c])=>!saved[code+":"+c]);
+  if(!missing.length)return;
+  verdict("Preparing the letter references...");await loadModel();
+  stop();await model.setOptions({runningMode:"IMAGE"});
+  try{
+    for(const [c,file] of missing){
+      const r=await fetch(`/refs/${file}.png`);if(!r.ok)continue;
+      const img=await createImageBitmap(await r.blob()),h=model.recognize(img).landmarks[0];
+      if(h)saved[code+":"+c]=[shape(h,img.height/img.width)];
+    }
+    store();
+  }finally{await model.setOptions({runningMode:"VIDEO"})}
+}
+async function attempt(recording){
+  if(busy)return;busy=true;
+  audio??=new AudioContext();audio.resume();
+  const word=target,id=key(word),code=lang();
+  try{
+    if(!recording&&code!=="IS")await builtin();
+    if(!recording&&!saved[id]){verdict(`Add reference pictures for ${word} first`);return}
+    guide=null;await camera();
+    const found=await capture();
+    if(!found||code!==lang()||word!==target)return;
+    if(found.length<8){verdict("No hand seen. Try again");return}
+    if(recording){saved[id]=found;store();verdict(`Saved your sign for ${word}`);return}
+    const score=refs=>found.map(f=>closest(f,refs).d).sort((a,b)=>a-b)[found.length>>1];
+    const d=score(saved[id]),right=d<.35&&Object.keys(saved).filter(n=>n.startsWith(code+":")).every(n=>score(saved[n])>=d);
+    guide=right?null:saved[id];
+    verdict(right?`Correct: ${word}`:"Not correct. Follow the green lines and check again");
+    right?beep([660,880,1320],"sine"):beep([220,150],"sawtooth");
+  }catch(e){if(e.message!=="left")verdict("Camera could not start. Allow camera access and check your internet.")}
+  finally{busy=false}
+}
+async function addPictures(){
+  const files=[...$("files").files];if(!files.length||busy)return;busy=true;
+  const word=target,id=key(word),found=[];
+  try{
+    verdict("Reading pictures...");await loadModel();
+    stop();await model.setOptions({runningMode:"IMAGE"});
+    for(const file of files.slice(0,30)){
+      const img=await createImageBitmap(file),h=model.recognize(img).landmarks[0];
+      if(h)found.push(shape(h,img.height/img.width));
+    }
+    if(found.length){saved[id]=found;store()}
+    verdict(found.length?`Reference ready for ${word} (${found.length} of ${files.length} pictures)`:"No hand found in these pictures. Try clearer ones");
+  }catch{verdict("Could not read these pictures")}
+  finally{await model?.setOptions({runningMode:"VIDEO"});$("files").value="";busy=false}
+}
+function targets(){
+  const words=SIGNS[lang()];if(!words.includes(target))target=words[0];
+  guide=null;$("targets").replaceChildren();
+  words.forEach(w=>{const b=document.createElement("button");b.textContent=w;b.setAttribute("aria-pressed",w===target);
+    b.onclick=()=>{if(busy)return;target=w;targets()};$("targets").append(b)});
+  verdict(saved[key(target)]?`Ready to check ${target}`:lang()!=="IS"&&!/^(Help|Doctor|Water)$/.test(target)?`Press Check my sign to try ${target}`:`Add reference pictures for ${target}`);
+}
+$("record").onclick=()=>attempt(true);$("check").onclick=()=>attempt(false);$("files").onchange=addPictures;
+
+// Camera: Google's pretrained MediaPipe model, running inside the browser.
+const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL="https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
+const NAMES={Open_Palm:"Open palm",Closed_Fist:"Closed fist",Thumb_Up:"Thumb up",Thumb_Down:"Thumb down",Victory:"Victory",Pointing_Up:"Pointing up",ILoveYou:"I love you"};
+let model,stream,run=0,last="";
+function stop(){run++;stream?.getTracks().forEach(t=>t.stop());stream=null;last="";$("video").srcObject=null;$("pvideo").srcObject=null;$("gesture").textContent="Camera is off"}
+async function loadModel(){
+  if(model)return;
+  const v=await import(CDN+"/vision_bundle.mjs"),files=await v.FilesetResolver.forVisionTasks(CDN+"/wasm");
+  model=await v.GestureRecognizer.createFromOptions(files,{baseOptions:{modelAssetPath:MODEL},runningMode:"VIDEO"});
+}
+async function start(){
+  stop();const mine=run;
+  try{
+    $("gesture").textContent="Loading the model...";document.body.classList.add("busy");
+    await loadModel();
+    const s=await navigator.mediaDevices.getUserMedia({video:true});
+    if(mine!==run){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;$("video").srcObject=s;await $("video").play();
+    let time=-1;
+    (function frame(){
+      if(mine!==run)return;
+      const v=$("video");
+      if(v.readyState>=2&&v.currentTime!==time){
+        time=v.currentTime;
+        const g=model.recognizeForVideo(v,performance.now()).gestures[0]?.[0];
+        const ok=g&&g.score>=.7&&NAMES[g.categoryName];
+        last=ok?NAMES[g.categoryName]:"";
+        $("gesture").textContent=ok?`${last} (${Math.round(g.score*100)}%)`:"Not recognized, try again";
+      }
+      requestAnimationFrame(frame);
+    })();
+  }catch(e){stop();$("gesture").textContent="Camera could not start. Allow camera access and check your internet."}
+  finally{document.body.classList.remove("busy")}
+}
+$("start").onclick=start;$("stop").onclick=stop;$("say").onclick=()=>last&&say(last,"en-US");
+open("Practice");
+</script>
+</body>
+</html>
