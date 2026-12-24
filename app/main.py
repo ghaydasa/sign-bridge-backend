@@ -1,10 +1,12 @@
 """Application factory."""
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from app.api.routes import (conversations, dictionary, emergency, health, languages, lessons,
@@ -65,3 +67,11 @@ def http_error(_: Request, exc: HTTPException):
 for module in (health, languages, recognition, translation, speech, dictionary,
                lessons, practice, progress, conversations, emergency):
     app.include_router(module.router, prefix="/api/v1")
+
+
+@app.get("/", include_in_schema=False)
+def web_app() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+
+app.mount("/refs", StaticFiles(directory=Path(__file__).parent / "static" / "refs"), name="refs")
